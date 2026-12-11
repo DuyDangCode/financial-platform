@@ -38,6 +38,8 @@ public class GlobalExceptionMiddleware
         var statusCode = exception switch
         {
             UserAlreadyExistsException => HttpStatusCode.Conflict,
+            ConflictException => HttpStatusCode.Conflict,
+            ConcurrencyConflictException => HttpStatusCode.Conflict,
             InvalidCredentialsException => HttpStatusCode.Unauthorized,
             DomainException => HttpStatusCode.BadRequest,
             _ => HttpStatusCode.InternalServerError
@@ -55,6 +57,11 @@ public class GlobalExceptionMiddleware
             Message = message
         };
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(errorResponse));
+        var payload = ApiResponse<object>.FailResponse(errorResponse);
+        var json = JsonSerializer.Serialize(
+            payload,
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+
+        await context.Response.WriteAsync(json);
     }
 }

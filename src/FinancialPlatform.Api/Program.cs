@@ -1,5 +1,9 @@
+using System.Security.Claims;
 using System.Text;
+using FinancialPlatform.Api.Services;
 using FinancialPlatform.Application;
+using FinancialPlatform.Application.Abstractions.Identity;
+using FinancialPlatform.Domain.Interfaces;
 using FinancialPlatform.Infrastructure;
 using FinancialPlatform.Infrastructure.Identity;
 using FinancialPlatform.Infrastructure.Persistence;
@@ -12,6 +16,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -33,8 +39,39 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key)),
             ClockSkew = TimeSpan.Zero
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var rawUserId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? context.Principal?.FindFirstValue("sub");
+
+                if (!Guid.TryParse(rawUserId, out var userId) || userId == Guid.Empty)
+                {
+                    context.Fail("Invalid user identifier.");
+                    return;
+                }
+
+                var userRepository = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
+                var user = await userRepository.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+                if (user is null || !user.IsActive)
+                {
+                    context.Fail("User account is inactive.");
+                }
+            }
+        };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendDev", policy =>
+    {
+        policy.WithOrigins("http://localhost:3000", "https://localhost:3000")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
@@ -47,13 +84,20 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<FinancialPlatform.Api.Middleware.GlobalExceptionMiddleware>();
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseCors("FrontendDev");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-// await FinancialPlatform.Infrastxructure.Persistence.SeedData.SeedAsync(app.Services);
+await SeedData.SeedAsync(app.Services);
 
 app.Run();
+
+public partial class Program { }
