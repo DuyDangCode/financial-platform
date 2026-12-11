@@ -21,20 +21,24 @@ Backend (repo root):
 
 Frontend (in `frontend/financial-platform-web`): `npm run dev`, `npm run lint`.
 
-`tests/FinancialPlatform.IntegrationTests` is currently an empty stub — no real integration tests or Testcontainers yet, despite what the README implies.
+`tests/FinancialPlatform.IntegrationTests` runs real integration tests using `WebApplicationFactory<Program>` and Testcontainers (PostgreSQL 16 + Redis 7-alpine; requires Docker).
 
 ## Docs vs reality
 
-Only Identity/Auth is implemented (register, login, refresh, logout, password reset/change). Role/Permission/Account/Dashboard/Transaction controllers are zero-byte placeholders; Portfolio, Trading, Market Data modules don't exist yet. Treat `README.md` and `docs/` (numbered topic folders) as the target roadmap — several doc files are empty skeletons (e.g. `ADR-001.md`, `08-infrastructure/local-development.md`). Trust code over prose.
+Backend Phases 1–5 are implemented across all 9 controllers (`Auth`, `User`, `Role`, `Permission`, `Account`, `Asset`, `Order`, `Transaction`, `Dashboard`), EF Core migrations (`InitialCreate`, `AddRbacTables`), `EfUnitOfWork`, `AuditingSaveChangesInterceptor`, and Redis/Memory caching.
+
+Frontend has 7 implemented pages (`/`, `/login`, `/register`, `/dashboard`, `/portfolios`, `/trading`, `/transactions`); password recovery, user profile/activity, and admin RBAC/asset UIs are not yet built.
+
+Remaining planned work: Phase 6 (background workers, `Domain/Events`, transactional outbox, message broker/inbox), Phase 7 (app Dockerfiles, `/health` endpoints, observability, CI/CD), and `Domain/ValueObjects` (currently empty). Several doc files remain empty skeletons (e.g. `ADR-001.md`, `08-infrastructure/local-development.md`) — trust code over prose.
 
 ## Backend conventions
 
 - **No MediatR.** Handlers are plain classes registered manually in `src/FinancialPlatform.Application/DependencyInjection.cs` — a new handler won't resolve until added there. Controllers inject handlers directly.
 - Features are vertical slices: `Application/Features/<Area>/Commands/<Name>/<Name>Command.cs` + `<Name>CommandHandler.cs`. Infra interfaces live in `Application/Abstractions/`; implementations in `Infrastructure/` (e.g. `Identity/`, `Persistence/Repositories/`), wired in `Infrastructure/DependencyInjection.cs`.
-- Every endpoint returns the `ApiResponse<T>` envelope (`Success`/`Message`/`Data`/`Error`). `GlobalExceptionMiddleware` maps domain exceptions to HTTP codes (base `DomainException` → 400, `UserAlreadyExistsException` → 409, `InvalidCredentialsException` → 401, else 500) — new domain exceptions need a mapping there.
-- `AppDbContext` silently falls back to EF InMemory when `ConnectionStrings:DefaultConnection` is missing, so the API runs without Postgres. `docker-compose.yml` provides Postgres 16 matching appsettings defaults (db `financial_platform`, postgres/postgres).
-- `SeedData.SeedAsync` runs on every startup from `Program.cs`.
-- Test projects reference Api/Application/Domain but **not Infrastructure** — unit tests use hand-written fakes (`tests/FinancialPlatform.UnitTests/TestSupport/AuthFakes.cs`) and cannot touch `AppDbContext` or repositories as-is.
+- Every endpoint returns the `ApiResponse<T>` envelope (`Success`/`Message`/`Data`/`Error`). `GlobalExceptionMiddleware` maps domain exceptions to HTTP codes (`UserAlreadyExistsException`, `ConflictException`, `ConcurrencyConflictException` → 409; `InvalidCredentialsException` → 401; base `DomainException` → 400; else 500) — new domain exceptions need a mapping there.
+- `AppDbContext` silently falls back to EF InMemory when `ConnectionStrings:DefaultConnection` is missing, so the API runs without Postgres. `docker-compose.yml` provides PostgreSQL 16 (`127.0.0.1:5432`, db `financial_platform`, postgres/postgres) and Redis 7-alpine (`127.0.0.1:6379`).
+- `SeedData.SeedAsync(app.Services, seedDemoUsers: app.Environment.IsDevelopment())` runs on every startup from `Program.cs`.
+- `FinancialPlatform.UnitTests` references Api/Application/Domain but **not Infrastructure** — unit tests use hand-written fakes (`tests/FinancialPlatform.UnitTests/TestSupport/AuthFakes.cs`, `TradingFakes.cs`) and cannot touch `AppDbContext` or repositories directly. `FinancialPlatform.IntegrationTests` references Api and Infrastructure.
 
 ## Security
 

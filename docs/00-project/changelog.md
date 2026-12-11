@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file, newest first.
 
 ---
 
+## 2026-12-11 — Phases 1–4 Completion, Frontend Pages & Security Hardening
+
+### Added
+
+- **Backend Phases 1–4:** Implemented `UserController`, `RoleController`, `PermissionController`, `AccountController`, `AssetController`, `OrderController`, `TransactionController`, and `DashboardController` with full Application handlers, EF Core migrations (`InitialCreate`, `AddRbacTables`), `EfUnitOfWork`, `AuditingSaveChangesInterceptor`, and `ConflictException` / `ConcurrencyConflictException` mappings in `GlobalExceptionMiddleware`.
+- **Integration Tests:** Implemented `FinancialPlatform.IntegrationTests` with `PostgresApiFixture` (`WebApplicationFactory<Program>` + Testcontainers PostgreSQL 16), covering Auth, RBAC/User, Trading E2E, and Persistence Guarantees.
+- **Frontend:** Implemented `/dashboard`, `/portfolios`, `/trading`, and `/transactions` pages along with `AppNav` and `RequireAuth` components.
+
+### Security
+
+- **Hardening:** Bound `docker-compose.yml` PostgreSQL (`5432`) and Redis (`6379`) ports to `127.0.0.1`, enforced `Jwt:Key` validation (minimum 32 bytes; rejects `DevOnly-` outside Development), and gated demo user seeding in `SeedData.SeedAsync` to `Development`.
+
+---
+
 ## 2026-12-11 — Phase 5: Performance & Caching
 
 ### Added

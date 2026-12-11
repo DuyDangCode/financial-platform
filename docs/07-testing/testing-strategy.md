@@ -28,8 +28,8 @@ The repository contains two xUnit test projects under `tests/`:
 
 | Project | Status | References | Purpose |
 | --- | --- | --- | --- |
-| `tests/FinancialPlatform.UnitTests` | **Implemented** (175+ passing tests) | `Api`, `Application`, `Domain` (intentionally does **not** reference `Infrastructure`) | Fast, deterministic verification of domain invariants, state machines, position/P&L arithmetic, application command/query handlers, and controller responses. |
-| `tests/FinancialPlatform.IntegrationTests` | **Planned** (currently contains an empty stub `UnitTest1.cs`) | `Api`, `Application`, `Domain`, `Infrastructure` | End-to-end verification of HTTP pipeline, EF Core mappings, PostgreSQL constraints, `xmin` concurrency tokens, and atomic transaction rollback using real PostgreSQL 16 containers. |
+| `tests/FinancialPlatform.UnitTests` | **Implemented** | `Api`, `Application`, `Domain` (intentionally does **not** reference `Infrastructure`) | Fast, deterministic verification of domain invariants, state machines, position/P&L arithmetic, caching, application command/query handlers, and controller responses. |
+| `tests/FinancialPlatform.IntegrationTests` | **Implemented** | `Api`, `Infrastructure` (and transitive `Application`, `Domain`) | End-to-end verification of HTTP pipeline, EF Core mappings, PostgreSQL constraints, `xmin` concurrency tokens, Redis caching, and atomic transaction rollback using `WebApplicationFactory<Program>` and real PostgreSQL 16 / Redis 7-alpine Testcontainers. |
 
 ---
 
@@ -66,8 +66,13 @@ tests/FinancialPlatform.UnitTests/
 │   └── Controllers/
 │       └── AuthControllerTests.cs
 ├── Application/
+│   ├── CachingTests.cs
 │   └── Features/
-│       └── <Module>/<UseCase>HandlerTests.cs
+│       ├── Account/
+│       ├── Orders/
+│       ├── Permissions/
+│       ├── Roles/
+│       └── Users/
 ├── Domain/
 │   └── Entities/
 │       ├── AssetTests.cs
@@ -81,12 +86,13 @@ tests/FinancialPlatform.UnitTests/
 │       ├── UserRoleTests.cs
 │       └── UserTests.cs
 └── TestSupport/
-    └── AuthFakes.cs
+    ├── AuthFakes.cs
+    └── TradingFakes.cs
 ```
 
 ### 4.2. Hand-Written Fakes over Mocking Frameworks
 
-Because `FinancialPlatform.UnitTests` does not reference `FinancialPlatform.Infrastructure` or heavy third-party mocking libraries, application and controller tests use explicit, reusable in-memory fakes located in `tests/FinancialPlatform.UnitTests/TestSupport/` (such as `FakeUserRepository`, `FakeRefreshTokenRepository`, `FakePasswordResetTokenRepository`, `StubPasswordHasher`, and `FakeAuthSessionIssuer` in `AuthFakes.cs`).
+Because `FinancialPlatform.UnitTests` does not reference `FinancialPlatform.Infrastructure` or heavy third-party mocking libraries, application and controller tests use explicit, reusable in-memory fakes located in `tests/FinancialPlatform.UnitTests/TestSupport/` (`AuthFakes.cs` and `TradingFakes.cs`).
 
 When implementing new modules (`Portfolio`, `Trading`, `MarketData`, `Audit`), extend `TestSupport/` with corresponding fakes:
 
@@ -126,7 +132,7 @@ When manually implementing each module, verify the following test cases:
   - Illegal transitions throw `DomainException`: cancelling a `FILLED` order (BR-013), filling a `CANCELLED` or `REJECTED` order (BR-014, BR-015), overfilling `ExecutedQuantity > RemainingQuantity` (BR-017).
 - **`ExecutionTests` & `TransactionTests`**: Positive quantity and price guards, non-negative fee, and immutable `GrossAmount = Quantity * Price` calculation.
 
-### 5.2. Application Layer Handlers (To Implement in Phases 2–4)
+### 5.2. Application Layer Handlers (Implemented)
 
 - **Portfolio Handlers**:
   - Reject portfolio creation with duplicate name for the same user.
@@ -140,7 +146,10 @@ When manually implementing each module, verify the following test cases:
   - Execute `LIMIT` sell order only when `Asset.CurrentPrice >= Order.LimitPrice`; leave `PENDING` when `CurrentPrice < LimitPrice`.
   - Verify idempotent execution: calling execute twice on the same order does not create a second `Transaction` or double-count `Position.Quantity` (BR-019, BR-032).
 
-### 5.3. Integration Tests (`FinancialPlatform.IntegrationTests` — Planned Phase 4)
+### 5.3. Integration Tests (`FinancialPlatform.IntegrationTests` — Implemented)
+
+Implemented using `WebApplicationFactory<Program>` and Testcontainers (`PostgresApiFixture.cs`):
+- `AuthIntegrationTests.cs`, `RbacAndUserIntegrationTests.cs`, `TradingEndToEndIntegrationTests.cs`, `PersistenceGuaranteesIntegrationTests.cs`, `RedisCachingIntegrationTests.cs`, and `PerformanceBenchmarkIntegrationTests.cs`.
 
 - **Database Schema & Constraints**: Run migrations against a real PostgreSQL 16 container and verify unique indexes (`IX_Users_Email`, `IX_Assets_Symbol`, `IX_Positions_PortfolioId_AssetId`, `IX_Executions_OrderId`, `IX_Transactions_ExecutionId`).
 - **Transactional Atomicity (FR-027, BR-033)**: Simulate a failure partway through order execution and assert that `Orders`, `Executions`, `Transactions`, and `Positions` roll back completely with zero partial state persisted.
