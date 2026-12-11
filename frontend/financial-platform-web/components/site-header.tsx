@@ -14,11 +14,14 @@ export function SiteHeader() {
         <Wordmark />
         {isAuthenticated && user ? (
           <nav aria-label="Main" className="flex items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex h-9 items-center rounded-lg bg-emerald-500 px-3.5 text-sm font-medium text-white transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              Dashboard
+            </Link>
             <span className="hidden text-sm text-zinc-400 sm:inline">
-              Signed in as{" "}
-              <span className="font-medium text-zinc-100">
-                {user.displayName || user.userName}
-              </span>
+              {user.displayName || user.userName}
             </span>
             <SignOutButton />
           </nav>

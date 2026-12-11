@@ -52,7 +52,15 @@ function SignedInPanel({
         You’re signed in as {displayName || email}
       </p>
       <p className="text-sm text-zinc-400">{email}</p>
-      <SignOutButton />
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href="/dashboard"
+          className="inline-flex h-10 items-center rounded-lg bg-emerald-500 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        >
+          Open Dashboard
+        </Link>
+        <SignOutButton />
+      </div>
     </div>
   );
 }

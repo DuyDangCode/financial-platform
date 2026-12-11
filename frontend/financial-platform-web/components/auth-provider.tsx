@@ -15,16 +15,17 @@ import {
   loginRequest,
   logoutRequest,
   registerRequest,
+  subscribeSessionChange,
 } from "@/lib/auth";
 import type { AuthSession, AuthUser, RegisterInput } from "@/lib/auth";
 
 interface AuthContextValue {
-  /** Signed-in user, or null for guests / before hydration. */
   user: AuthUser | null;
+  token: string | null;
   isAuthenticated: boolean;
+  isHydrated: boolean;
   login: (email: string, password: string) => Promise<AuthSession>;
   register: (input: RegisterInput) => Promise<AuthSession>;
-  /** Revokes the refresh token best-effort, then always clears local state. */
   logout: () => Promise<void>;
 }
 
@@ -32,14 +33,23 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
 
-  // localStorage is browser-only: hydrate after mount so the first client
-  // render matches the server output (guest state), then swap.
   useEffect(() => {
-    const stored = loadSession();
-    if (stored) {
-      setSession(stored);
-    }
+    const unsubscribe = subscribeSessionChange((next) => {
+      setSession(next);
+    });
+    const id = setTimeout(() => {
+      const stored = loadSession();
+      if (stored) {
+        setSession(stored);
+      }
+      setIsHydrated(true);
+    }, 0);
+    return () => {
+      clearTimeout(id);
+      unsubscribe();
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -64,12 +74,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
+      token: session?.token ?? null,
       isAuthenticated: session !== null,
+      isHydrated,
       login,
       register,
       logout,
     }),
-    [session, login, register, logout],
+    [session, isHydrated, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

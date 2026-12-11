@@ -66,7 +66,7 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       await login(trimmedEmail, password);
-      router.replace("/");
+      router.replace("/dashboard");
     } catch (error) {
       if (error instanceof ApiRequestError) {
         const { fieldErrors: serverFieldErrors, unmatched } =

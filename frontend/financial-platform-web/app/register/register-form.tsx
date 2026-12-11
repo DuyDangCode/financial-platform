@@ -158,7 +158,7 @@ export function RegisterForm() {
         displayName: values.displayName,
         phoneNumber: values.phoneNumber,
       });
-      router.replace("/");
+      router.replace("/dashboard");
     } catch (error) {
       if (error instanceof ApiRequestError) {
         const { fieldErrors: serverFieldErrors, unmatched } =
