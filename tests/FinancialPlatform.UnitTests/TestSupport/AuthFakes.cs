@@ -52,6 +52,30 @@ public sealed class FakeUserRepository : IUserRepository
     public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(_usersById.GetValueOrDefault(id));
 
+    public Task<IReadOnlyList<User>> ListAsync(
+        bool? isActive = null,
+        string? search = null,
+        CancellationToken cancellationToken = default)
+    {
+        IEnumerable<User> query = _usersById.Values;
+        if (isActive.HasValue)
+        {
+            query = query.Where(u => u.IsActive == isActive.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                u.Email.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                u.UserName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (u.DisplayName is not null && u.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        IReadOnlyList<User> result = query.OrderByDescending(u => u.CreatedAt).ToList();
+        return Task.FromResult(result);
+    }
+
     public Task AddAsync(User user, CancellationToken cancellationToken = default)
     {
         _usersById.Add(user.Id, user);
@@ -116,6 +140,83 @@ public sealed class FakePasswordResetTokenRepository : IPasswordResetTokenReposi
             token.MarkUsed();
         }
 
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeRoleRepository : IRoleRepository
+{
+    private readonly Dictionary<Guid, Role> _roles = new();
+    private readonly List<UserRole> _userRoles = new();
+
+    public void Seed(Role role) => _roles[role.Id] = role;
+
+    public void SeedUserRole(UserRole userRole) => _userRoles.Add(userRole);
+
+    public Task<IReadOnlyList<Role>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Role> list = _roles.Values.OrderBy(r => r.Name).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<Role?> GetByNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var normalized = name.Trim();
+        return Task.FromResult(_roles.Values.FirstOrDefault(r => string.Equals(r.Name, normalized, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(_roles.GetValueOrDefault(id));
+
+    public Task AddAsync(Role role, CancellationToken cancellationToken = default)
+    {
+        _roles[role.Id] = role;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<Role>> GetRolesForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Role> list = _userRoles
+            .Where(ur => ur.UserId == userId)
+            .Select(ur => _roles.GetValueOrDefault(ur.RoleId))
+            .Where(r => r is not null)
+            .Cast<Role>()
+            .OrderBy(r => r.Name)
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetRoleNamesByUserIdsAsync(
+        IEnumerable<Guid> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = userIds.ToHashSet();
+        IReadOnlyDictionary<Guid, IReadOnlyList<string>> result = _userRoles
+            .Where(ur => ids.Contains(ur.UserId))
+            .GroupBy(ur => ur.UserId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<string>)g
+                    .Select(ur => _roles.GetValueOrDefault(ur.RoleId)?.Name)
+                    .Where(n => n is not null)
+                    .Cast<string>()
+                    .OrderBy(n => n)
+                    .ToList());
+        return Task.FromResult(result);
+    }
+
+    public Task<UserRole?> GetUserRoleAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_userRoles.FirstOrDefault(ur => ur.UserId == userId && ur.RoleId == roleId));
+
+    public Task AssignRoleAsync(UserRole userRole, CancellationToken cancellationToken = default)
+    {
+        _userRoles.Add(userRole);
+        return Task.CompletedTask;
+    }
+
+    public Task RevokeRoleAsync(UserRole userRole, CancellationToken cancellationToken = default)
+    {
+        _userRoles.Remove(userRole);
         return Task.CompletedTask;
     }
 }
