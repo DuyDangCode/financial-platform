@@ -4,8 +4,6 @@
  * Every endpoint returns the `ApiResponse<T>` envelope:
  *   { success, message?, data?, error? }
  * where `error` is `{ statusCode, message, validationErrors? }`.
- *
- * Base URL: NEXT_PUBLIC_API_URL if set, else the dev API port.
  */
 
 export const API_BASE_URL =
@@ -51,30 +49,82 @@ export class ApiRequestError extends Error {
 
 const NETWORK_ERROR_MESSAGE = "Unable to reach the server. Please try again.";
 
-async function request<T>(path: string, body: unknown): Promise<T> {
-  let response: Response;
+export interface AuthRefreshHooks {
+  refresh: () => Promise<string | null>;
+}
 
+let authRefreshHooks: AuthRefreshHooks | null = null;
+
+export function configureAuthRefresh(hooks: AuthRefreshHooks): void {
+  authRefreshHooks = hooks;
+}
+
+function isAuthEndpoint(path: string): boolean {
+  return (
+    path.startsWith("/api/auth/login") ||
+    path.startsWith("/api/auth/register") ||
+    path.startsWith("/api/auth/refresh") ||
+    path.startsWith("/api/auth/logout")
+  );
+}
+
+async function request<T>(
+  method: "GET" | "POST",
+  path: string,
+  options: { body?: unknown; token?: string | null; _retried?: boolean } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (method === "POST") {
+    headers["Content-Type"] = "application/json";
+  }
+  if (options.token) {
+    headers["Authorization"] = `Bearer ${options.token}`;
+  }
+
+  let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: method === "POST" ? JSON.stringify(options.body ?? {}) : undefined,
     });
   } catch (cause) {
-    // fetch rejects on network failures / untrusted dev certificates.
     throw new ApiRequestError(NETWORK_ERROR_MESSAGE, { cause });
+  }
+
+  if (
+    response.status === 401 &&
+    options.token &&
+    !options._retried &&
+    !isAuthEndpoint(path) &&
+    authRefreshHooks
+  ) {
+    const freshToken = await authRefreshHooks.refresh();
+    if (freshToken) {
+      return request<T>(method, path, {
+        ...options,
+        token: freshToken,
+        _retried: true,
+      });
+    }
   }
 
   let envelope: ApiResponseEnvelope<T> | null = null;
   try {
     envelope = (await response.json()) as ApiResponseEnvelope<T>;
   } catch {
-    // Fall through: non-JSON body is handled below.
+    // Non-JSON body handled below.
   }
 
   if (!response.ok || !envelope || !envelope.success) {
     const error = envelope?.error;
-    throw new ApiRequestError(error?.message ?? NETWORK_ERROR_MESSAGE, {
+    const message =
+      error?.message ??
+      envelope?.message ??
+      (response.status === 401
+        ? "Your session has expired. Please sign in again."
+        : NETWORK_ERROR_MESSAGE);
+    throw new ApiRequestError(message, {
       statusCode: error?.statusCode ?? response.status,
       validationErrors: error?.validationErrors ?? [],
     });
@@ -89,7 +139,14 @@ async function request<T>(path: string, body: unknown): Promise<T> {
   return envelope.data;
 }
 
-/** POST a JSON body and unwrap the `ApiResponse<T>` envelope. */
-export function postJson<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, body);
+export function getJson<T>(path: string, token?: string | null): Promise<T> {
+  return request<T>("GET", path, { token });
+}
+
+export function postJson<T>(
+  path: string,
+  body?: unknown,
+  token?: string | null,
+): Promise<T> {
+  return request<T>("POST", path, { body, token });
 }

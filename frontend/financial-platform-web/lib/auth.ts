@@ -5,7 +5,11 @@
  * Pure module, no React — the React binding lives in components/auth-provider.tsx.
  */
 
-import { ApiRequestError, postJson } from "@/lib/api";
+import {
+  ApiRequestError,
+  configureAuthRefresh,
+  postJson,
+} from "@/lib/api";
 
 const STORAGE_KEY = "fp.auth.session";
 
@@ -105,12 +109,64 @@ export async function logoutRequest(
   }
 }
 
+type SessionListener = (session: AuthSession | null) => void;
+const sessionListeners = new Set<SessionListener>();
+let inFlightRefresh: Promise<AuthSession | null> | null = null;
+
+export function subscribeSessionChange(listener: SessionListener): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+function notifySessionChange(session: AuthSession | null): void {
+  for (const listener of sessionListeners) {
+    listener(session);
+  }
+}
+
+export async function refreshSessionRequest(): Promise<AuthSession | null> {
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+
+  inFlightRefresh = (async () => {
+    const current = loadSession();
+    if (!current?.refreshToken) {
+      clearSession();
+      return null;
+    }
+
+    try {
+      const data = await postJson<LoginResponseDto>("/api/auth/refresh", {
+        refreshToken: current.refreshToken,
+      });
+      const next = toSession(data);
+      saveSession(next);
+      return next;
+    } catch {
+      clearSession();
+      return null;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
+}
+
+configureAuthRefresh({
+  refresh: async () => (await refreshSessionRequest())?.token ?? null,
+});
+
 export function saveSession(session: AuthSession): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
     // Storage may be unavailable (private mode); auth still works in memory.
   }
+  notifySessionChange(session);
 }
 
 export function loadSession(): AuthSession | null {
@@ -143,6 +199,7 @@ export function clearSession(): void {
   } catch {
     // Ignore storage failures.
   }
+  notifySessionChange(null);
 }
 
 export { ApiRequestError };
