@@ -10,20 +10,24 @@ public class AuthSessionIssuer : IAuthSessionIssuer
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly IRefreshTokenGenerator _refreshTokenGenerator;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IRoleRepository _roleRepository;
 
     public AuthSessionIssuer(
         IJwtTokenGenerator jwtTokenGenerator,
         IRefreshTokenGenerator refreshTokenGenerator,
-        IRefreshTokenRepository refreshTokenRepository)
+        IRefreshTokenRepository refreshTokenRepository,
+        IRoleRepository roleRepository)
     {
         _jwtTokenGenerator = jwtTokenGenerator;
         _refreshTokenGenerator = refreshTokenGenerator;
         _refreshTokenRepository = refreshTokenRepository;
+        _roleRepository = roleRepository;
     }
 
     public async Task<LoginResponse> IssueAsync(User user, CancellationToken cancellationToken = default)
     {
-        var (token, expiresAt) = _jwtTokenGenerator.GenerateToken(user);
+        var roles = await _roleRepository.GetRolesForUserAsync(user.Id, cancellationToken);
+        var (token, expiresAt) = _jwtTokenGenerator.GenerateToken(user, roles.Select(r => r.Name));
 
         var (refreshToken, refreshTokenExpiresAt) = _refreshTokenGenerator.Generate();
         await _refreshTokenRepository.AddAsync(
