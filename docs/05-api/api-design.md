@@ -15,14 +15,14 @@ Module-specific endpoint references live in their own files:
 | Module      | Reference                          | Status     |
 | ----------- | ---------------------------------- | ---------- |
 | Auth        | [auth.md](./auth.md)               | Implemented|
-| User        | [user.md](./user.md)               | Planned    |
-| Role        | [role.md](./role.md)               | Planned    |
-| Permission  | [permission.md](./permission.md)   | Planned    |
-| Account     | [account.md](./account.md)         | Planned    |
-| Asset       | [asset.md](./asset.md)             | Planned    |
-| Order       | [order.md](./order.md)             | Planned    |
-| Transaction | [transaction.md](./transaction.md) | Planned    |
-| Dashboard   | [dashboard.md](./dashboard.md)     | Planned    |
+| User        | [user.md](./user.md)               | Implemented|
+| Role        | [role.md](./role.md)               | Implemented|
+| Permission  | [permission.md](./permission.md)   | Implemented|
+| Account     | [account.md](./account.md)         | Implemented|
+| Asset       | [asset.md](./asset.md)             | Implemented|
+| Order       | [order.md](./order.md)             | Implemented|
+| Transaction | [transaction.md](./transaction.md) | Implemented|
+| Dashboard   | [dashboard.md](./dashboard.md)     | Implemented|
 
 The API is implemented with ASP.NET Core Web API (.NET 8) and follows a
 controller-based REST style.
@@ -151,9 +151,9 @@ See [auth.md](./auth.md) for the full endpoint reference.
 | POST   | `/api/auth/forgot-password`| No            | Issue a password reset code.       |
 | POST   | `/api/auth/reset-password` | No            | Reset password using a code.       |
 
-## 5.2. Planned
+## 5.2. Other Implemented Modules
 
-Controllers exist as placeholders (or are planned for upcoming phases) and will be implemented incrementally. Each module has a full specification document:
+All core API controllers are implemented and wired to Application handlers. Each module has a full specification document:
 
 | Controller   | Resource          | Purpose                                                      | Reference                          |
 | ------------ | ----------------- | ------------------------------------------------------------ | ---------------------------------- |

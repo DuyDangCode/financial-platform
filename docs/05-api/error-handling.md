@@ -51,7 +51,7 @@ Behavior:
 
 # 3. Error Response Format
 
-All errors use the shared `ErrorResponse` shape:
+All unhandled exceptions are wrapped by `GlobalExceptionMiddleware` in `ApiResponse<object>.FailResponse(errorResponse)`, where the `error` field uses the shared `ErrorResponse` shape:
 
 | Field             | Type    | Description                                    |
 | ----------------- | ------- | ---------------------------------------------- |
@@ -88,6 +88,8 @@ following order:
 | Exception                     | Status Code | Body Message                       |
 | ----------------------------- | ----------- | ---------------------------------- |
 | `UserAlreadyExistsException`  | 409 Conflict | Exception message.                |
+| `ConflictException`           | 409 Conflict | Exception message.                |
+| `ConcurrencyConflictException`| 409 Conflict | Exception message.                |
 | `InvalidCredentialsException` | 401 Unauthorized | Exception message.            |
 | `DomainException` (any other) | 400 Bad Request | Exception message.            |
 | Any other exception           | 500 Internal Server Error | Generic message only. |
@@ -110,6 +112,8 @@ Current domain exceptions live in `FinancialPlatform.Domain.Exceptions`:
 | ------------------------------- | ----------------- | ---------------------------------------- | ------------------------------ |
 | `InvalidCredentialsException`   | `DomainException` | "Invalid email or password."             | Login with wrong credentials.  |
 | `UserAlreadyExistsException`    | `DomainException` | "A user with this email already exists." | Registration duplicate email.  |
+| `ConflictException`             | `DomainException` | Varies.                                  | Duplicate resource or state conflict. |
+| `ConcurrencyConflictException`  | `DomainException` | "The record was modified by another request. Please retry." | Optimistic concurrency (`xmin`) conflict. |
 | `InvalidOrExpiredTokenException`| `DomainException` | "The token is invalid or has expired."   | Refresh/reset token problems.  |
 | `DomainException`               | `Exception`       | Varies.                                  | Any other business rule breach.|
 

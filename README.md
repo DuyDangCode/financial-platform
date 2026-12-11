@@ -22,6 +22,18 @@ starting with microservices.
 The goal is to build a system that can evolve into a more distributed
 architecture when there is a real technical reason to do so.
 
+## Screenshots
+
+| Page | Preview |
+| --- | --- |
+| **Home** (`/`) | ![Home](docs/images/screenshots/home.png) |
+| **Login** (`/login`) | ![Login](docs/images/screenshots/login.png) |
+| **Register** (`/register`) | ![Register](docs/images/screenshots/register.png) |
+| **Dashboard** (`/dashboard`) | ![Dashboard](docs/images/screenshots/dashboard.png) |
+| **Portfolios** (`/portfolios`) | ![Portfolios](docs/images/screenshots/portfolios.png) |
+| **Trading** (`/trading`) | ![Trading](docs/images/screenshots/trading.png) |
+| **Transactions** (`/transactions`) | ![Transactions](docs/images/screenshots/transactions.png) |
+
 ## Goals
 
 This project focuses on practical backend engineering skills:
@@ -554,24 +566,25 @@ Architecture decisions should be recorded separately as ADRs.
 - [x] Define domain model
 - [x] Define business rules
 - [x] Define architecture
-- [ ] Create .NET solution
-- [ ] Configure project references
-- [ ] Configure EF Core
-- [ ] Configure PostgreSQL
-- [ ] Create database schema
-- [ ] Implement Identity module
-- [ ] Implement Portfolio module
-- [ ] Implement Trading module
-- [ ] Implement Market Data module
-- [ ] Add authentication and authorization
-- [ ] Add unit tests
-- [ ] Add integration tests
-- [ ] Add transaction/concurrency handling
-- [ ] Add Redis
+- [x] Create .NET solution
+- [x] Configure project references
+- [x] Configure EF Core
+- [x] Configure PostgreSQL
+- [x] Create database schema
+- [x] Implement Identity module
+- [x] Implement Portfolio module
+- [x] Implement Trading module
+- [x] Implement Market Data module
+- [x] Add authentication and authorization
+- [x] Add unit tests
+- [x] Add integration tests
+- [x] Add transaction/concurrency handling
+- [x] Scaffold Next.js frontend (Auth, Dashboard, Portfolios, Trading, Transactions UI)
+- [x] Add Redis
 - [ ] Add background processing
 - [ ] Add message broker
 - [ ] Implement Outbox Pattern
-- [ ] Add Docker
+- [x] Add Docker (PostgreSQL & Redis via docker-compose; app Dockerfiles planned)
 - [ ] Add CI/CD
 - [ ] Add observability
 - [ ] Deploy to cloud
