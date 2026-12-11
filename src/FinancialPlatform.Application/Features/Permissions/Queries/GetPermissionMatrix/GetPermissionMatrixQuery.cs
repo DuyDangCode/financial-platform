@@ -1,0 +1,3 @@
+namespace FinancialPlatform.Application.Features.Permissions.Queries.GetPermissionMatrix;
+
+public record GetPermissionMatrixQuery;
