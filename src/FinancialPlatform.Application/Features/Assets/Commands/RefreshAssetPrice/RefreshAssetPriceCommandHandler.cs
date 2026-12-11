@@ -1,0 +1,49 @@
+using FinancialPlatform.Application.Abstractions.Caching;
+using FinancialPlatform.Application.Features.Assets.DTOs;
+using FinancialPlatform.Domain.Exceptions;
+using FinancialPlatform.Domain.Interfaces;
+
+namespace FinancialPlatform.Application.Features.Assets.Commands.RefreshAssetPrice;
+
+public class RefreshAssetPriceCommandHandler
+{
+    private readonly IAssetRepository _assetRepository;
+    private readonly IMarketDataCache _marketDataCache;
+    private readonly IPortfolioSummaryCache _portfolioSummaryCache;
+
+    public RefreshAssetPriceCommandHandler(
+        IAssetRepository assetRepository,
+        IMarketDataCache? marketDataCache = null,
+        IPortfolioSummaryCache? portfolioSummaryCache = null)
+    {
+        _assetRepository = assetRepository;
+        _marketDataCache = marketDataCache ?? NullMarketDataCache.Instance;
+        _portfolioSummaryCache = portfolioSummaryCache ?? NullPortfolioSummaryCache.Instance;
+    }
+
+    public async Task<AssetResponse> Handle(
+        RefreshAssetPriceCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var asset = await _assetRepository.GetBySymbolAsync(command.Symbol, cancellationToken);
+        if (asset is null)
+        {
+            throw new DomainException($"Asset '{command.Symbol.Trim().ToUpperInvariant()}' not found.");
+        }
+
+        asset.RefreshPrice(command.Price);
+        await _assetRepository.UpdateAsync(asset, cancellationToken);
+        await SafeCache.RunAsync(() => _marketDataCache.InvalidateAssetAsync(asset.Id, asset.Symbol, cancellationToken));
+        await SafeCache.RunAsync(() => _portfolioSummaryCache.InvalidateAllOnMarketPriceChangeAsync(cancellationToken));
+
+        return new AssetResponse(
+            asset.Id,
+            asset.Symbol,
+            asset.Name,
+            asset.AssetType.ToString(),
+            asset.CurrentPrice,
+            asset.Currency,
+            asset.PriceUpdatedAt,
+            asset.Status.ToString());
+    }
+}
