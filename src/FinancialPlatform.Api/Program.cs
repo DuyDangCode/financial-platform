@@ -21,13 +21,24 @@ builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>()
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+    ?? throw new InvalidOperationException("Jwt settings are not configured.");
+
+if (string.IsNullOrWhiteSpace(jwtSettings.Key) || Encoding.UTF8.GetByteCount(jwtSettings.Key) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key must be configured and at least 32 bytes long. Set it via environment variable Jwt__Key or dotnet user-secrets.");
+}
+
+if (!builder.Environment.IsDevelopment() && jwtSettings.Key.StartsWith("DevOnly-", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Development Jwt:Key must not be used outside the Development environment.");
+}
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-            ?? throw new InvalidOperationException("Jwt settings are not configured.");
-
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -96,7 +107,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-await SeedData.SeedAsync(app.Services);
+await SeedData.SeedAsync(app.Services, seedDemoUsers: app.Environment.IsDevelopment());
 
 app.Run();
 

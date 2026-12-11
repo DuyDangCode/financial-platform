@@ -10,7 +10,7 @@ namespace FinancialPlatform.Infrastructure.Persistence;
 
 public static class SeedData
 {
-    public static async Task SeedAsync(IServiceProvider services)
+    public static async Task SeedAsync(IServiceProvider services, bool seedDemoUsers = false)
     {
         using var scope = services.CreateScope();
 
@@ -40,56 +40,59 @@ public static class SeedData
         var investorRole = await dbContext.Roles.FirstAsync(r => r.Name == RoleNames.Investor);
         var adminRole = await dbContext.Roles.FirstAsync(r => r.Name == RoleNames.Administrator);
 
-        var demoUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == "demo@financialplatform.com");
-        if (demoUser is null)
+        if (seedDemoUsers)
         {
-            demoUser = User.Create(
-                "demo",
-                "demo@financialplatform.com",
-                passwordHasher.Hash("Demo@123"),
-                firstName: "Demo",
-                lastName: "User",
-                displayName: "Demo User");
+            var demoUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == "demo@financialplatform.com");
+            if (demoUser is null)
+            {
+                demoUser = User.Create(
+                    "demo",
+                    "demo@financialplatform.com",
+                    passwordHasher.Hash("Demo@123"),
+                    firstName: "Demo",
+                    lastName: "User",
+                    displayName: "Demo User");
 
-            dbContext.Users.Add(demoUser);
-            await dbContext.SaveChangesAsync();
+                dbContext.Users.Add(demoUser);
+                await dbContext.SaveChangesAsync();
 
-            logger.LogInformation("Seeded demo user: demo@financialplatform.com / Demo@123");
-        }
+                logger.LogInformation("Seeded development demo user: {Email}", demoUser.Email);
+            }
 
-        if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == demoUser.Id && ur.RoleId == investorRole.Id))
-        {
-            dbContext.UserRoles.Add(UserRole.Create(demoUser.Id, investorRole.Id));
-            await dbContext.SaveChangesAsync();
-        }
+            if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == demoUser.Id && ur.RoleId == investorRole.Id))
+            {
+                dbContext.UserRoles.Add(UserRole.Create(demoUser.Id, investorRole.Id));
+                await dbContext.SaveChangesAsync();
+            }
 
-        var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == "admin@financialplatform.com");
-        if (adminUser is null)
-        {
-            adminUser = User.Create(
-                "admin",
-                "admin@financialplatform.com",
-                passwordHasher.Hash("Admin@123"),
-                firstName: "Platform",
-                lastName: "Administrator",
-                displayName: "Platform Administrator");
+            var adminUser = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == "admin@financialplatform.com");
+            if (adminUser is null)
+            {
+                adminUser = User.Create(
+                    "admin",
+                    "admin@financialplatform.com",
+                    passwordHasher.Hash("Admin@123"),
+                    firstName: "Platform",
+                    lastName: "Administrator",
+                    displayName: "Platform Administrator");
 
-            dbContext.Users.Add(adminUser);
-            await dbContext.SaveChangesAsync();
+                dbContext.Users.Add(adminUser);
+                await dbContext.SaveChangesAsync();
 
-            logger.LogInformation("Seeded admin user: admin@financialplatform.com / Admin@123");
-        }
+                logger.LogInformation("Seeded development admin user: {Email}", adminUser.Email);
+            }
 
-        if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == adminUser.Id && ur.RoleId == adminRole.Id))
-        {
-            dbContext.UserRoles.Add(UserRole.Create(adminUser.Id, adminRole.Id));
-            await dbContext.SaveChangesAsync();
-        }
+            if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == adminUser.Id && ur.RoleId == adminRole.Id))
+            {
+                dbContext.UserRoles.Add(UserRole.Create(adminUser.Id, adminRole.Id));
+                await dbContext.SaveChangesAsync();
+            }
 
-        if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == adminUser.Id && ur.RoleId == investorRole.Id))
-        {
-            dbContext.UserRoles.Add(UserRole.Create(adminUser.Id, investorRole.Id));
-            await dbContext.SaveChangesAsync();
+            if (!await dbContext.UserRoles.AnyAsync(ur => ur.UserId == adminUser.Id && ur.RoleId == investorRole.Id))
+            {
+                dbContext.UserRoles.Add(UserRole.Create(adminUser.Id, investorRole.Id));
+                await dbContext.SaveChangesAsync();
+            }
         }
 
         if (!await dbContext.Assets.AnyAsync())
