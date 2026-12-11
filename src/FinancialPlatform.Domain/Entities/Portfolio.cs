@@ -26,6 +26,12 @@ public class Portfolio : BaseEntity
 
     public void Rename(string name) => SetName(name);
 
+    public void Update(string name, string? notes)
+    {
+        SetName(name);
+        SetNotes(notes);
+    }
+
     public void Activate() => Status = PortfolioStatus.ACTIVE;
 
     public void Disable() => Status = PortfolioStatus.DISABLED;
