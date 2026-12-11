@@ -8,7 +8,7 @@ This document describes the containerization setup of the Financial Portfolio & 
 
 ## 2. Current Docker Compose Setup (`docker-compose.yml` — Implemented)
 
-At the repository root, `docker-compose.yml` provisions a persistent **PostgreSQL 16** instance for local development and integration testing:
+At the repository root, `docker-compose.yml` provisions **PostgreSQL 16** and **Redis 7-alpine** for local development and integration testing:
 
 ```yaml
 services: 
@@ -27,6 +27,18 @@ services:
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: financial-platform-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 volumes:
   postgres_data:
 ```
@@ -104,6 +116,6 @@ In Phase 5–7, `docker-compose.yml` can be extended with optional profiles for 
 | Service | Image / Build | Internal Port | Host Port | Purpose |
 | --- | --- | --- | --- | --- |
 | `postgres` | `postgres:16` | `5432` | `5432` | Authoritative relational store (Implemented) |
-| `redis` | `redis:7-alpine` | `6379` | `6379` | Read cache for market prices & portfolio summaries (Planned Phase 5) |
+| `redis` | `redis:7-alpine` | `6379` | `6379` | Read cache for market prices & portfolio summaries (Implemented Phase 5; enable via `ConnectionStrings__Redis=localhost:6379`) |
 | `api` | Build `.` (Backend Dockerfile) | `8080` | `5150` | ASP.NET Core Web API (Planned Phase 7) |
 | `web` | Build `./frontend/financial-platform-web` | `3000` | `3000` | Next.js frontend (Planned Phase 7) |

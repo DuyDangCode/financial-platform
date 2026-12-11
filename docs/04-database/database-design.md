@@ -412,7 +412,27 @@ Rules:
 
 # 13. Performance Considerations
 
-Deferred until measured (Phase 5 discipline), but anticipated here so early choices do not block them:
+Phase 5 optimizations implemented and measured:
+
+- **EF Core `AsNoTracking()`:** All read-only repository queries (`AssetRepository.ListAsync`/`GetByIdsAsync`, `PortfolioRepository.GetByUserIdAsync`, `PositionRepository.GetByPortfolioIdAsync`/`GetByPortfolioIdsAsync`, `OrderRepository.ListAsync`, `ExecutionRepository`, `TransactionRepository`, `AuditLogRepository`) use `.AsNoTracking()` to avoid change-tracker overhead.
+- **Redundant Round-Trip Elimination:** `ListOrdersQueryHandler` and `ListTransactionsQueryHandler` reuse the resolved `Asset` entity when filtering by `Symbol` instead of issuing a second `GetByIdsAsync` query.
+- **Cache-Aside Layer:** `IMarketDataCache` (60s TTL) and `IPortfolioSummaryCache` (30s TTL) use versioned keys in Redis (`RedisCacheStore` via RESP2, or `MemoryCacheStore` fallback) with explicit post-commit invalidation on asset, portfolio, and order mutations. Write/trading paths never read from cache.
+
+Measured API latency (`PerformanceBenchmarkIntegrationTests`, PostgreSQL 16 + Redis 7-alpine, 20 iterations after warm-up):
+
+| Endpoint | Uncached Mean (ms) | Uncached p95 (ms) | Cached Mean (ms) | Cached p95 (ms) |
+|---|---:|---:|---:|---:|
+| Asset Lookup (By Symbol) | 9.69 | 13.44 | 6.31 | 8.92 |
+| Asset List | 10.83 | 15.56 | 10.90 | 13.10 |
+| Portfolio List | 7.00 | 8.94 | 6.62 | 8.74 |
+| Portfolio Detail | 9.41 | 11.52 | 5.73 | 6.29 |
+| Portfolio Performance | 10.34 | 12.14 | 9.11 | 10.27 |
+| Investor Dashboard | 18.40 | 24.70 | 2.77 | 4.34 |
+| Order History | 16.88 | 30.53 | 4.35 | 7.23 |
+| Order History (Filtered) | 11.85 | 28.39 | 4.58 | 5.33 |
+| Transaction History | 9.88 | 14.10 | 14.19 | 25.41 |
+
+Deferred until higher write/data volume justifies them:
 
 | Topic | Plan |
 |---|---|

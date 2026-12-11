@@ -60,3 +60,13 @@ In addition to infrastructure metrics, administrators inspect business-level ope
 - Active vs. disabled user counts.
 - Pending order backlog (`Status == PENDING`).
 - Recent security and trading events from `AuditLogs` (`USER_STATUS_CHANGED`, `ORDER_REJECTED`, `ORDER_FILLED`).
+
+---
+
+## 5. Cache & Circuit-Breaker Observability (Phase 5)
+
+- **Cache Store Selection:** When `ConnectionStrings:Redis` is configured and `Caching:Enabled` is `true`, `RedisCacheStore` connects via RESP2 TCP; otherwise `MemoryCacheStore` is used.
+- **Key Namespaces (`fp:` prefix by default):**
+  - Market data: `fp:asset:sym:{SYMBOL}`, `fp:asset:list:ver`, `fp:asset:list:v{ver}:...` (60s TTL).
+  - Portfolio summaries & dashboard: `fp:market:ver`, `fp:user:{userId}:ver`, `fp:m{mVer}:u{uVer}:user:{userId}:...` (30s TTL).
+- **Fail-Open Circuit Breaker:** `RedisCacheStore` enforces `RedisConnectTimeoutMs` (500ms) and `RedisOperationTimeoutMs` (500ms). On any connection/timeout/protocol error, it logs a warning, opens the circuit for `RedisCircuitBreakerSeconds` (15s), and falls back transparently to PostgreSQL without failing API requests.
