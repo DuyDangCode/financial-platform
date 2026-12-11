@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file, newest first.
 
 ---
 
+## 2026-12-11 — Phase 5: Performance & Caching
+
+### Added
+
+- **Caching Abstractions (`FinancialPlatform.Application`):** `IMarketDataCache`, `IPortfolioSummaryCache`, `NullMarketDataCache`, `NullPortfolioSummaryCache`, and fail-open `SafeCache` helper.
+- **Infrastructure Cache Stores (`FinancialPlatform.Infrastructure`):** `CacheOptions`, `ICacheStore`, `NullCacheStore`, `MemoryCacheStore` (fallback when `ConnectionStrings:Redis` is unset), zero-dependency RESP2 TCP `RedisCacheStore` (with connect/operation timeouts and fail-open circuit breaker), `MarketDataCache`, and `PortfolioSummaryCache` using O(1) version-key invalidation.
+- **Docker & Config:** Added `redis:7-alpine` service to `docker-compose.yml` and `Caching` configuration section to `appsettings.json` / `appsettings.Development.json`.
+- **Tests & Benchmarks:** Added `CachingTests` (unit tests), `RedisCachingIntegrationTests` (real PostgreSQL 16 + Redis 7-alpine Testcontainers, including unavailable/mid-flight outage failover), and `PerformanceBenchmarkIntegrationTests`.
+
+### Changed
+
+- **Query Optimizations:** Added `.AsNoTracking()` to read-only repository queries (`AssetRepository`, `PortfolioRepository`, `PositionRepository`, `OrderRepository`, `ExecutionRepository`, `TransactionRepository`, `AuditLogRepository`) and eliminated redundant `GetByIdsAsync` asset lookups in `ListOrdersQueryHandler` and `ListTransactionsQueryHandler` when filtering by `Symbol`.
+- **Cache-Aside & Invalidation:** Wired cache-aside reads in `GetAssetBySymbolQueryHandler`, `ListAssetsQueryHandler`, `ListPortfoliosQueryHandler`, `GetPortfolioDetailQueryHandler`, `GetPortfolioPerformanceQueryHandler`, and `GetInvestorDashboardQueryHandler`; wired post-commit invalidation in asset, portfolio, and order write handlers while keeping all write/trading paths strictly authoritative on PostgreSQL.
+
+---
+
 ## 2026-11-01 — Complete project, domain, API, security, testing, infrastructure, operations, and UI documentation
 
 ### Added

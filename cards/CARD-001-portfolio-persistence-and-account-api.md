@@ -1,6 +1,6 @@
 # [CARD-001] Implement Portfolio Persistence and Account Creation API
 
-- **Status:** TODO
+- **Status:** DONE
 - **Priority:** P1 - High
 - **Type:** Feature
 - **Estimated Effort:** 3-4 hours

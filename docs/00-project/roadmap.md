@@ -93,13 +93,13 @@ This document tracks the development roadmap of the **Financial Portfolio & Trad
 
 ---
 
-### Phase 5 — Performance & Caching (Status: Planned)
+### Phase 5 — Performance & Caching (Status: Completed)
 
 **Goal:** Measure and optimize read-heavy paths without compromising transactional consistency (NFR-002).
 
-- [ ] Benchmark portfolio valuation, order history, and asset lookup queries.
-- [ ] Introduce `IMarketDataCache` / Redis caching for `Asset` prices and read-heavy portfolio summaries using the cache-aside pattern.
-- [ ] Ensure graceful degradation when Redis is unavailable (fallback to PostgreSQL per [`system-architecture.md`](../03-architecture/system-architecture.md) §15).
+- [x] Benchmark portfolio valuation, order history, and asset lookup queries (`PerformanceBenchmarkIntegrationTests`).
+- [x] Introduce `IMarketDataCache` / `IPortfolioSummaryCache` with zero-dependency RESP2 Redis (`RedisCacheStore`) and `MemoryCacheStore` fallback for `Asset` prices and read-heavy portfolio summaries using the cache-aside pattern, plus `.AsNoTracking()` on read-only EF Core queries.
+- [x] Ensure graceful degradation when Redis is unavailable (fail-open circuit breaker + fallback to PostgreSQL per [`system-architecture.md`](../03-architecture/system-architecture.md) §15, verified by `RedisCachingIntegrationTests`).
 
 ---
 
